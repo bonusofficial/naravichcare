@@ -49,7 +49,11 @@ export function buildProfitMatch({
         }
     }
 
-    if (packageId) filter.packageType = packageId;
+    // packageId may list several ids (comma-separated): one name in the filter
+    // can stand for both a Package and a CoveragePlan.
+    const packageIds = splitPackageIds(packageId);
+    if (packageIds.length === 1) filter.packageType = packageIds[0];
+    else if (packageIds.length > 1) filter.packageType = { $in: packageIds };
     if (agentCode) filter.agentCode = agentCode;
 
     // $match inside an aggregation does not get Mongoose's schema casting, so an
@@ -59,6 +63,41 @@ export function buildProfitMatch({
     }
 
     return filter;
+}
+
+/** "id1,id2" -> ["id1", "id2"]; blanks dropped, at most 20 ids. */
+export function splitPackageIds(packageId?: string | null): string[] {
+    if (!packageId) return [];
+    return packageId.split(",").map((id) => id.trim()).filter(Boolean).slice(0, 20);
+}
+
+export interface PackageFilterOption {
+    /** Every package/plan id with this name, comma-separated (the filter's packageId). */
+    _id: string;
+    name: string;
+}
+
+/**
+ * Options for the report's package filter. A sale's packageType is the id of
+ * either a legacy Package or a CoveragePlan (new registrations store the
+ * plan), and both often share a name such as "Accident Care". Listing only
+ * Packages made the filter match none of the plan-based sales, so options are
+ * grouped by name and carry every id behind it.
+ */
+export function buildPackageFilterOptions(items: { _id: unknown; name?: string | null }[]): PackageFilterOption[] {
+    const byName = new Map<string, { name: string; ids: string[] }>();
+    for (const item of items) {
+        const name = (item.name ?? "").trim();
+        if (!name) continue;
+        const key = name.toLocaleLowerCase("th");
+        const entry = byName.get(key) ?? { name, ids: [] };
+        const id = String(item._id);
+        if (!entry.ids.includes(id)) entry.ids.push(id);
+        byName.set(key, entry);
+    }
+    return [...byName.values()]
+        .sort((a, b) => a.name.localeCompare(b.name, "th"))
+        .map(({ name, ids }) => ({ _id: ids.join(","), name }));
 }
 
 const IS_VOID = {
