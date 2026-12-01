@@ -135,6 +135,8 @@ export default function ProfitReportPage() {
             if (json.success) {
                 setData(json.data);
                 setSummary(json.summary);
+                // Packages and coverage plans grouped by name; each value carries every id behind it.
+                if (Array.isArray(json.packageOptions)) setPackages(json.packageOptions);
             }
         } catch (error) {
             console.error(error);
@@ -147,13 +149,8 @@ export default function ProfitReportPage() {
         fetchReport();
     }, [fetchReport]);
 
-    // Load the filter dropdown options once.
+    // Load the agent filter options once (package options come with each report).
     useEffect(() => {
-        fetch("/api/packages")
-            .then(res => res.ok ? res.json() : [])
-            .then(json => setPackages(Array.isArray(json) ? json : []))
-            .catch(() => setPackages([]));
-
         // Returns { success, agents }. Degrades to an empty dropdown for a role
         // that can read the report but not the agent list.
         fetch("/api/admin/agents")

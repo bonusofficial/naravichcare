@@ -6,7 +6,7 @@ import Package from "@/models/Package";
 import CoveragePlan from "@/models/CoveragePlan";
 import Agent from "@/models/Agent";
 import { checkPermission } from "@/lib/check-permission";
-import { buildProfitMatch, PROFIT_EFFECTIVE_STAGES } from "@/lib/profit-report";
+import { buildPackageFilterOptions, buildProfitMatch, PROFIT_EFFECTIVE_STAGES } from "@/lib/profit-report";
 import { getErrorMessage } from "@/lib/errors";
 
 type ProfitTotals = Record<
@@ -170,6 +170,7 @@ export async function GET(req: NextRequest) {
             success: true,
             data: enrichedResults,
             summary,
+            packageOptions: buildPackageFilterOptions([...packages, ...plans]),
             filter: {
                 startDate,
                 endDate,
